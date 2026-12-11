@@ -73,6 +73,7 @@ El ícono se regenera con `python tools/make_icon.py`.
 3. Doble clic en **`iniciar.bat`**.
 
 Queda en la bandeja del sistema (junto al reloj); cerrar la ventana la oculta, "Salir" desde el ícono la cierra.
+Sólo corre una copia a la vez: si la abres de nuevo, aparece la ventana de la que ya está corriendo.
 
 Opcional: **`compilar_exe.bat`** genera `dist\MixingChat.exe` (con su ícono) para no depender de Python.
 **`crear_acceso_directo.bat`** pone un acceso directo con el ícono en el Escritorio

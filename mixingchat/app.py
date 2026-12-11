@@ -12,6 +12,7 @@ from .audio import CHAT, GAME, IGNORED, create_backend
 from .balance import Balance
 from .config import config_path, load_config, save_config
 from .inputs import InputListener
+from .single_instance import InstanceServer, notify_running_instance
 from .sounds import SoundCue
 from .window import apply_icon, apply_native_icon, asset_path, set_app_id, style_titlebar
 
@@ -67,6 +68,10 @@ class MixingChatApp:
         self._build_ui()
         self.inputs.start()
         self._setup_tray()
+        # Si abres el .exe otra vez, esta instancia muestra su ventana.
+        self.instance_server = InstanceServer(lambda: self.events.put(("show", None)))
+        self.instance_server.start()
+        self._tray_hint_shown = False
         self._refresh_status()
         self._render_balance()
 
@@ -690,6 +695,8 @@ class MixingChatApp:
             self.root.iconify()
 
     def _show_window(self):
+        if self.root.state() == "iconic":
+            self.root.state("normal")
         self.root.deiconify()
         self.root.lift()
         self.root.focus_force()
@@ -698,10 +705,18 @@ class MixingChatApp:
         # Con bandeja: cerrar = ocultar (sigue funcionando en segundo plano).
         if self.tray is not None:
             self.root.withdraw()
+            if not self._tray_hint_shown:
+                self._tray_hint_shown = True
+                try:
+                    self.tray.notify("Sigue funcionando en la bandeja. Para cerrarla: "
+                                     "clic derecho en el ícono → Salir.", "MixingChat")
+                except Exception:
+                    pass
         else:
             self._quit()
 
     def _quit(self):
+        self.instance_server.stop()
         self.inputs.stop()
         self.sound.close()
         try:
@@ -723,6 +738,9 @@ def main():
             ctypes.windll.shcore.SetProcessDpiAwareness(1)
         except Exception:
             pass
+    # Si ya está abierta, sólo se le pide que muestre su ventana.
+    if notify_running_instance():
+        return
     set_app_id()  # antes de crear la ventana: ícono propio en la barra de tareas
     root = tk.Tk()
     MixingChatApp(root)
