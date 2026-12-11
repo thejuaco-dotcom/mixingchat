@@ -13,7 +13,7 @@ from .balance import Balance
 from .config import config_path, load_config, save_config
 from .inputs import InputListener
 from .sounds import SoundCue
-from .window import apply_icon, asset_path, set_app_id, style_titlebar
+from .window import apply_icon, apply_native_icon, asset_path, set_app_id, style_titlebar
 
 # ---------------------------------------------------------------- paleta
 BG = "#121418"
@@ -82,7 +82,7 @@ class MixingChatApp:
         r.configure(bg=BG)
         apply_icon(r)
         # Barra de título oscura con los colores de la app (Windows 10/11).
-        r.after(10, lambda: style_titlebar(r, caption=BG, text=FG, border="#2c313c"))
+        r.after(10, self._style_native_window)
         r.geometry("500x720")
         r.minsize(460, 680)
         r.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -116,6 +116,10 @@ class MixingChatApp:
         style.map("TCombobox", fieldbackground=[("readonly", PANEL_2)], foreground=[("readonly", FG)],
                   selectbackground=[("readonly", PANEL_2)], selectforeground=[("readonly", FG)])
         style.configure("Horizontal.TScale", background=PANEL, troughcolor=PANEL_2)
+
+    def _style_native_window(self):
+        apply_native_icon(self.root)
+        style_titlebar(self.root, caption=BG, text=FG, border="#2c313c")
 
     def _build_ui(self):
         header = tk.Frame(self.root, bg=BG)
@@ -176,9 +180,13 @@ class MixingChatApp:
         pct.pack(side="right")
         canvas = tk.Canvas(frame, height=12, bg=PANEL_2, highlightthickness=0)
         canvas.pack(fill="x", pady=(4, 0))
-        return {"canvas": canvas, "pct": pct, "color": color}
+        bar = {"canvas": canvas, "pct": pct, "color": color, "value": 1.0}
+        # Al cambiar de tamaño (y al mostrarse por primera vez) se redibuja con el ancho real.
+        canvas.bind("<Configure>", lambda e, b=bar: self._draw_level(b, b["value"]))
+        return bar
 
     def _draw_level(self, bar, value):
+        bar["value"] = value
         c = bar["canvas"]
         c.delete("all")
         w = max(c.winfo_width(), 1)

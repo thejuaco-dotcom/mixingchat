@@ -62,6 +62,56 @@ def apply_icon(root) -> None:
                 pass
 
 
+_HICONS: list = []  # mantener vivos los íconos nativos
+
+
+def _toplevel_hwnd(root):
+    import ctypes
+
+    root.update_idletasks()
+    return ctypes.windll.user32.GetParent(root.winfo_id()) or root.winfo_id()
+
+
+def apply_native_icon(root) -> bool:
+    """Pone el .ico directamente con la API de Windows (WM_SETICON).
+
+    Es lo que usan la barra de título, la barra de tareas y Alt+Tab; más
+    confiable que el ícono de Tk. Se usa el tamaño exacto que pide el
+    sistema según el escalado de pantalla.
+    """
+    if sys.platform != "win32":
+        return False
+    ico = asset_path("icon.ico")
+    if not ico.exists():
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+        user32.LoadImageW.restype = wintypes.HANDLE
+        user32.LoadImageW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT,
+                                      ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        user32.SendMessageW.restype = ctypes.c_ssize_t
+        user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, ctypes.c_size_t, ctypes.c_ssize_t]
+        IMAGE_ICON, LR_LOADFROMFILE, WM_SETICON = 1, 0x10, 0x0080
+        SM_CXICON, SM_CXSMICON = 11, 49
+
+        hwnd = _toplevel_hwnd(root)
+        big_px = max(32, user32.GetSystemMetrics(SM_CXICON))
+        small_px = max(16, user32.GetSystemMetrics(SM_CXSMICON))
+        big = user32.LoadImageW(None, str(ico), IMAGE_ICON, big_px, big_px, LR_LOADFROMFILE)
+        small = user32.LoadImageW(None, str(ico), IMAGE_ICON, small_px, small_px, LR_LOADFROMFILE)
+        if not big or not small:
+            return False
+        _HICONS.extend([big, small])
+        user32.SendMessageW(hwnd, WM_SETICON, 1, big)    # ICON_BIG: barra de tareas / Alt+Tab
+        user32.SendMessageW(hwnd, WM_SETICON, 0, small)  # ICON_SMALL: barra de título
+        return True
+    except Exception:
+        return False
+
+
 def _colorref(hex_color: str) -> int:
     h = hex_color.lstrip("#")
     r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
@@ -76,8 +126,7 @@ def style_titlebar(root, caption: str, text: str, border: str) -> bool:
         import ctypes
         from ctypes import wintypes
 
-        root.update_idletasks()
-        hwnd = ctypes.windll.user32.GetParent(root.winfo_id()) or root.winfo_id()
+        hwnd = _toplevel_hwnd(root)
         dwm = ctypes.windll.dwmapi
         dwm.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD,
                                               ctypes.c_void_p, wintypes.DWORD]
