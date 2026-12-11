@@ -19,6 +19,11 @@ class SoundTests(unittest.TestCase):
         data = to_wav_bytes(cue_samples(0.0, 0.5))
         with wave.open(io.BytesIO(data)) as w:
             self.assertEqual(w.getframerate(), 48000)
+            self.assertEqual(w.getnchannels(), 2)
+            frames = w.readframes(w.getnframes())
+            # Izquierdo y derecho idénticos en cada muestra.
+            for i in range(0, len(frames), 4):
+                self.assertEqual(frames[i:i + 2], frames[i + 2:i + 4])
             self.assertGreater(w.getnframes(), 1000)
 
     def test_pitch_follows_position(self):

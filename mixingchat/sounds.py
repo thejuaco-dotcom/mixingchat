@@ -92,10 +92,15 @@ def cue_samples(ratio: float, volume: float) -> list[float]:
 def to_wav_bytes(samples: list[float]) -> bytes:
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
-        w.setnchannels(1)
+        # Estéreo real (izq = der): así ningún driver/sonido espacial lo reparte mal.
+        w.setnchannels(2)
         w.setsampwidth(2)
         w.setframerate(RATE)
-        w.writeframes(b"".join(struct.pack("<h", int(max(-1.0, min(1.0, s)) * 32767)) for s in samples))
+        frames = []
+        for s in samples:
+            v = struct.pack("<h", int(max(-1.0, min(1.0, s)) * 32767))
+            frames.append(v + v)
+        w.writeframes(b"".join(frames))
     return buf.getvalue()
 
 
@@ -103,8 +108,9 @@ class SoundCue:
     """Reproduce los avisos de forma asíncrona (no bloquea la interfaz)."""
 
     def __init__(self):
-        self._dir = Path(tempfile.gettempdir()) / "MixingChat_sounds_v2"
+        self._dir = Path(tempfile.gettempdir()) / "MixingChat_sounds_v3"
         self._cache: dict[tuple, Path] = {}
+        self._durations: dict[float, float] = {}
         self._winsound = None
         if sys.platform == "win32":
             try:
@@ -127,6 +133,13 @@ class SoundCue:
             path.write_bytes(to_wav_bytes(cue_samples(ratio, volume)))
             self._cache[key] = path
         return path
+
+    def duration(self, ratio: float, volume: float) -> float:
+        """Duración del aviso en segundos (no depende del volumen)."""
+        key = round(ratio, 4)
+        if key not in self._durations:
+            self._durations[key] = len(cue_samples(ratio, volume)) / RATE
+        return self._durations[key]
 
     def play(self, ratio: float, volume: float) -> None:
         if self._winsound is None:

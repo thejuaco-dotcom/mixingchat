@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import queue
 import sys
+import time
 import tkinter as tk
 from tkinter import ttk
 
@@ -27,6 +28,10 @@ POSITIONS = {"7 (3 por lado + centro)": 3, "9 (4 por lado + centro)": 4, "11 (5 
 MIN_STEPS = 3  # 7 posiciones como mínimo
 APPLY_MS = 800
 POLL_MS = 25
+# Los cambios de volumen se hacen en rampa (no de golpe) para no generar
+# "clics" en el audio del juego/chat que esté sonando en ese momento.
+RAMP_MS = 160
+RAMP_TICK_MS = 12
 
 
 class MixingChatApp:
@@ -50,6 +55,12 @@ class MixingChatApp:
         self._osd = None
         self._osd_job = None
         self._sessions = []
+        lv = self.balance.levels()
+        self._levels_now = (lv.game, lv.chat)  # niveles aplicados ahora mismo
+        self._ramp_job = None
+        self._cue_job = None
+        self._cue_busy_until = 0.0
+        self._last_cue_ratio = None
 
         self._setup_window()
         self._build_ui()
@@ -371,23 +382,80 @@ class MixingChatApp:
 
     def _after_move(self, show_osd: bool):
         self._render_balance()
-        self._apply_now()
+        self._start_ramp()
         if show_osd and self.cfg.get("show_osd"):
             self._show_osd()
         if show_osd and self.cfg.get("sound_feedback"):
-            self.sound.play(self.balance.ratio, self.cfg.get("sound_volume", 0.35))
+            self._request_cue()
         if self.cfg.get("remember_position"):
             self.cfg["position"] = self.balance.position
             save_config(self.cfg)
 
-    def _apply_now(self):
-        lv = self.balance.levels()
+    def _apply_levels(self, game: float, chat: float, render: bool = True):
         try:
-            self._sessions = self.backend.apply(lv.game, lv.chat, self.cfg)
+            self._sessions = self.backend.apply(game, chat, self.cfg)
         except Exception as exc:
             self.status_lbl.configure(text=f"Error de audio: {exc}")
             self._sessions = []
-        self._render_sessions()
+        self._levels_now = (game, chat)
+        if render:
+            self._render_sessions()
+
+    def _apply_now(self):
+        if self._ramp_job is not None:
+            return  # la rampa en curso ya aplica los niveles
+        lv = self.balance.levels()
+        self._apply_levels(lv.game, lv.chat)
+
+    # ---- rampa de volumen ------------------------------------------------
+    def _start_ramp(self):
+        if self._ramp_job is not None:
+            self.root.after_cancel(self._ramp_job)
+            self._ramp_job = None
+        start = self._levels_now
+        lv = self.balance.levels()
+        target = (lv.game, lv.chat)
+        if start == target:
+            self._apply_levels(*target)
+            return
+        t0 = time.monotonic()
+
+        def tick():
+            k = min(1.0, (time.monotonic() - t0) * 1000 / RAMP_MS)
+            k_s = k * k * (3 - 2 * k)  # curva suave (smoothstep)
+            g = start[0] + (target[0] - start[0]) * k_s
+            c = start[1] + (target[1] - start[1]) * k_s
+            done = k >= 1.0
+            self._apply_levels(g, c, render=done)
+            self._ramp_job = None if done else self.root.after(RAMP_TICK_MS, tick)
+
+        self._ramp_job = self.root.after(0, tick)
+
+    # ---- aviso sonoro sin cortes -----------------------------------------
+    def _request_cue(self):
+        """Nunca corta un pitido a la mitad (eso produce un chasquido).
+
+        Si ya está sonando uno, se espera a que termine y se toca sólo la
+        posición final: al presionar rápido oyes dónde quedaste.
+        """
+        if self._cue_job is not None:
+            self.root.after_cancel(self._cue_job)
+            self._cue_job = None
+        wait_ms = int((self._cue_busy_until - time.monotonic()) * 1000)
+        if wait_ms <= 0:
+            self._play_cue()
+        else:
+            self._cue_job = self.root.after(wait_ms + 15, lambda: self._play_cue(deferred=True))
+
+    def _play_cue(self, deferred: bool = False):
+        self._cue_job = None
+        ratio = self.balance.ratio
+        if deferred and ratio == self._last_cue_ratio:
+            return  # ya se anunció esta posición
+        self._last_cue_ratio = ratio
+        vol = self.cfg.get("sound_volume", 0.35)
+        self.sound.play(ratio, vol)
+        self._cue_busy_until = time.monotonic() + self.sound.duration(ratio, vol)
 
     def _apply_loop(self):
         # Reaplica periódicamente: así se ajustan apps/juegos que abras después.
@@ -434,8 +502,10 @@ class MixingChatApp:
     def _test_sound(self):
         """Reproduce la secuencia chat -> centro -> juego para reconocer los tonos."""
         vol = self.cfg.get("sound_volume", 0.35)
-        for i, r in enumerate((-1.0, 0.0, 1.0)):
-            self.root.after(i * 450, lambda r=r: self.sound.play(r, vol))
+        t = 0.0
+        for r in (-1.0, 0.0, 1.0):
+            self.root.after(int(t * 1000), lambda r=r: self.sound.play(r, vol))
+            t += self.sound.duration(r, vol) + 0.15
 
     def _on_input_changed(self):
         self.cfg["mouse_enabled"] = self.mouse_enabled_var.get()
