@@ -59,6 +59,13 @@ dial ChatMix por hardware, y esto lo resuelve por software.
 - El nivel escala el volumen que la app ya tenía (si Discord estaba al 70 %, el centro lo deja en 70 %).
 - Al salir, se restauran los volúmenes originales.
 
+## Ícono y ventana
+
+La app tiene ícono propio (dial chat/juego) en la ventana, la barra de tareas, la
+bandeja y el `.exe`. La barra de título usa el modo oscuro nativo de Windows: en
+Windows 11 toma los mismos colores de la app; en Windows 10 queda oscura.
+El ícono se regenera con `python tools/make_icon.py`.
+
 ## Instalación
 
 1. Instala **Python 3.10+** desde <https://www.python.org/downloads/> (marca *Add Python to PATH*).
@@ -67,7 +74,9 @@ dial ChatMix por hardware, y esto lo resuelve por software.
 
 Queda en la bandeja del sistema (junto al reloj); cerrar la ventana la oculta, "Salir" desde el ícono la cierra.
 
-Opcional: **`compilar_exe.bat`** genera `dist\MixingChat.exe` para no depender de Python.
+Opcional: **`compilar_exe.bat`** genera `dist\MixingChat.exe` (con su ícono) para no depender de Python.
+**`crear_acceso_directo.bat`** pone un acceso directo con el ícono en el Escritorio
+(al `.exe` si ya lo compilaste; si no, a la versión con Python).
 Para que arranque con Windows, pon un acceso directo al `.exe` (o a `iniciar.bat`) en
 `Win + R` → `shell:startup`.
 

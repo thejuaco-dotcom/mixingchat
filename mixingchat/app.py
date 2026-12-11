@@ -13,6 +13,7 @@ from .balance import Balance
 from .config import config_path, load_config, save_config
 from .inputs import InputListener
 from .sounds import SoundCue
+from .window import apply_icon, asset_path, set_app_id, style_titlebar
 
 # ---------------------------------------------------------------- paleta
 BG = "#121418"
@@ -77,8 +78,11 @@ class MixingChatApp:
     # ================================================================= UI
     def _setup_window(self):
         r = self.root
-        r.title("MixingChat — Juego ⇄ Chat")
+        r.title("MixingChat")
         r.configure(bg=BG)
+        apply_icon(r)
+        # Barra de título oscura con los colores de la app (Windows 10/11).
+        r.after(10, lambda: style_titlebar(r, caption=BG, text=FG, border="#2c313c"))
         r.geometry("500x720")
         r.minsize(460, 680)
         r.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -116,6 +120,11 @@ class MixingChatApp:
     def _build_ui(self):
         header = tk.Frame(self.root, bg=BG)
         header.pack(fill="x", padx=18, pady=(14, 4))
+        try:
+            self._header_icon = tk.PhotoImage(file=str(asset_path("icon_64.png"))).subsample(2)
+            tk.Label(header, image=self._header_icon, bg=BG).pack(side="left", padx=(0, 10))
+        except tk.TclError:
+            pass
         tk.Label(header, text="MixingChat", bg=BG, fg=FG, font=("Segoe UI", 18, "bold")).pack(side="left")
         tk.Label(header, text="Juego ⇄ Chat", bg=BG, fg=MUTED, font=("Segoe UI", 11)).pack(side="left", padx=(10, 0), pady=(6, 0))
         self.status_lbl = tk.Label(self.root, text="", bg=BG, fg=MUTED, font=("Segoe UI", 9), anchor="w")
@@ -646,15 +655,11 @@ class MixingChatApp:
     def _setup_tray(self):
         try:
             import pystray
-            from PIL import Image, ImageDraw
+            from PIL import Image
+
+            img = Image.open(asset_path("icon.png"))
         except Exception:
             return
-        img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-        d = ImageDraw.Draw(img)
-        d.ellipse((2, 2, 62, 62), fill=(27, 30, 36, 255))
-        d.pieslice((2, 2, 62, 62), 90, 270, fill=(143, 123, 255, 255))
-        d.pieslice((2, 2, 62, 62), 270, 450, fill=(53, 208, 138, 255))
-        d.ellipse((20, 20, 44, 44), fill=(242, 244, 248, 255))
         put = self.events.put
         menu = pystray.Menu(
             pystray.MenuItem("Mostrar", lambda: put(("show", None)), default=True),
@@ -710,6 +715,7 @@ def main():
             ctypes.windll.shcore.SetProcessDpiAwareness(1)
         except Exception:
             pass
+    set_app_id()  # antes de crear la ventana: ícono propio en la barra de tareas
     root = tk.Tk()
     MixingChatApp(root)
     root.mainloop()
