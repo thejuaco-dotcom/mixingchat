@@ -1,119 +1,208 @@
-# MixingChat — balance Juego ⇄ Chat de voz
+<p align="center">
+  <img src="docs/icono.png" width="96" alt="Ícono de MixingChat">
+</p>
 
-App de escritorio para **Windows** que reparte el volumen entre el **juego** y el
-**chat de voz** (Discord, TeamSpeak, etc.) usando los **dos botones laterales**
-del mouse. Pensada para un **Razer Mamba Wireless** + **Sony INZONE H6 Air**,
-pero funciona con cualquier mouse con botones 4/5 y cualquier audífono.
+<h1 align="center">MixingChat</h1>
 
-![captura](docs/captura.png)
+<p align="center">
+  <b>Balancea el volumen entre tu juego y tu chat de voz con los botones laterales del mouse.</b><br>
+  Para Windows · funciona con cualquier mouse con botones laterales, cualquier audífono y cualquier app de chat.
+</p>
 
-Son **7 posiciones** (3 por lado + centro); se puede subir a 9 u 11.
+![MixingChat: ventana principal y aviso en pantalla](docs/captura.png)
 
-| Posición       | Juego | Chat |
-|----------------|:-----:|:----:|
-| **FULL CHAT**  | 0 %*  | 100 %|
-| chat 2/3       | 33 %  | 100 %|
-| chat 1/3       | 67 %  | 100 %|
-| **CENTRO**     | 100 % | 100 %|
-| juego 1/3      | 100 % | 67 % |
-| juego 2/3      | 100 % | 33 % |
-| **FULL JUEGO** | 100 % | 0 %* |
+## ¿Qué es?
 
-\* Configurable: "Volumen mínimo en el extremo" (p. ej. 15 % para no perder del todo el otro lado).
+Cuando juegas con amigos, el juego y el chat de voz compiten por tus oídos: en
+una partida tensa quieres escuchar los pasos, y en el lobby quieres escuchar a
+tu equipo. Algunos audífonos traen una perilla de mezcla juego/chat; la mayoría
+no.
 
-- Botón lateral **delantero** → mueve hacia **Juego**.
-- Botón lateral **trasero** → mueve hacia **Chat**.
-- Cada toque avanza una posición; de extremo a extremo son 6 toques.
-- Se puede invertir los botones y mostrar un aviso en pantalla al cambiar.
+**MixingChat agrega esa perilla por software.** Con un botón lateral del mouse
+subes el juego (y bajas el chat); con el otro, al revés. Todo sin salir del
+juego, sin abrir el mezclador de Windows y sin tocar el volumen general.
 
-### Aviso sonoro (para pantalla completa)
+- 🎮 **Funciona dentro del juego**, también en pantalla completa.
+- 🖱️ **Usa los botones laterales** que casi nadie ocupa (Botón 4 / Botón 5),
+  o cualquier tecla o botón que asignes desde el software de tu mouse.
+- 🎧 **Independiente del audífono**: no necesita drivers ni hardware especial.
+- 💬 **Reconoce las apps de chat** más usadas (Discord, TeamSpeak, Mumble,
+  Teams, Zoom, WhatsApp, Telegram…) y trata todo lo demás como juego.
+- 🔔 **Te avisa dónde quedaste**, con un aviso en pantalla y con sonidos
+  distintos para cada posición, para saberlo sin mirar.
+- 🪶 **Liviana y discreta**: vive en la bandeja del sistema, se abre una sola
+  vez y deja todo como estaba al salir.
 
-Cada cambio suena con un tono distinto, así sabes dónde quedaste sin mirar:
+> Nació para un Razer Mamba Wireless y unos Sony INZONE H6 Air (audífonos sin
+> perilla de mezcla), pero no depende de ninguna marca.
 
-| Posición      | Sonido                                   |
-|---------------|------------------------------------------|
-| FULL CHAT     | doble pitido **grave** (~425 Hz)         |
-| hacia el chat | pitido simple, más grave cuanto más chat |
-| **CENTRO**    | **"ding-ding" de campana** (acorde con eco): centrado perfecto |
-| hacia el juego| pitido simple, más agudo cuanto más juego|
-| FULL JUEGO    | doble pitido **agudo** (~850 Hz)         |
+## Cómo se usa
 
-Se activa/desactiva y se ajusta su volumen en **Controles → Otros** (botón *Probar*
-para escuchar chat → centro → juego). El pitido nunca se ve afectado por el balance:
-MixingChat excluye su propio audio.
+La mezcla tiene **7 posiciones** (3 hacia cada lado + centro); en la
+configuración se puede subir a 9 u 11.
 
-Para evitar chasquidos: el volumen cambia en una rampa suave (~0,16 s), los avisos
-nunca se cortan entre sí y se reproducen por una salida de audio que queda
-abierta (así el driver no hace "pop" al abrir/cerrar en cada pitido).
+| Posición       | Juego | Chat  |
+|----------------|:-----:|:-----:|
+| **FULL CHAT**  | 0 %\* | 100 % |
+| chat 2/3       | 33 %  | 100 % |
+| chat 1/3       | 67 %  | 100 % |
+| **CENTRO**     | 100 % | 100 % |
+| juego 1/3      | 100 % | 67 %  |
+| juego 2/3      | 100 % | 33 %  |
+| **FULL JUEGO** | 100 % | 0 %\* |
 
-## Cómo funciona
+\* Configurable con *Volumen mínimo en el extremo* (por ejemplo 15 %, para no
+perder del todo el otro lado).
 
-Windows le da a cada app su propio volumen (lo que ves en *Mezclador de volumen*).
-MixingChat clasifica cada app que suena como **Juego**, **Chat** o **Ignorada** y
-ajusta su volumen. Por eso no depende del audífono: el INZONE H6 Air no tiene
-dial ChatMix por hardware, y esto lo resuelve por software.
+- **Botón lateral delantero** → un paso hacia el **juego**.
+- **Botón lateral trasero** → un paso hacia el **chat**.
+- De un extremo al otro son 6 toques. También puedes hacer clic en la barra,
+  usar los botones de la ventana o el menú del ícono de la bandeja.
+- Los botones se pueden invertir, y hay una tecla opcional para volver directo
+  al **centro**.
 
-- Chat: Discord, TeamSpeak, Mumble, Teams, Zoom, WhatsApp, Telegram… (editable).
-- Juego: por defecto, **todo lo que no sea chat ni ignorado** (así no tienes que agregar cada juego).
-- Ignoradas: Spotify (para que la música no cambie). En la pestaña **Apps** puedes marcar cualquier app.
-- El nivel escala el volumen que la app ya tenía (si Discord estaba al 70 %, el centro lo deja en 70 %).
-- Al salir, se restauran los volúmenes originales.
+Los porcentajes se aplican sobre el volumen que cada app ya tenía: si Discord
+estaba al 70 %, en el centro sigue al 70 %.
 
-## Ícono y ventana
+### Avisos: en pantalla y con sonido
 
-La app tiene ícono propio (dial chat/juego) en la ventana, la barra de tareas, la
-bandeja y el `.exe`. La barra de título usa el modo oscuro nativo de Windows: en
-Windows 11 toma los mismos colores de la app; en Windows 10 queda oscura.
-El ícono se regenera con `python tools/make_icon.py`.
+<img src="docs/aviso.png" width="340" align="right" alt="Aviso en pantalla en tres posiciones">
+
+Cada vez que cambias de posición aparece un aviso en la parte inferior de la
+pantalla, con el volumen de cada lado y la posición en la barra. Se desvanece
+solo.
+
+Como ese aviso no se ve sobre juegos en *pantalla completa exclusiva*, también
+hay un **aviso sonoro**:
+
+| Posición       | Sonido                                        |
+|----------------|-----------------------------------------------|
+| FULL CHAT      | doble pitido grave                            |
+| hacia el chat  | pitido, más grave cuanto más chat             |
+| **CENTRO**     | **"ding-ding" de campana**: centrado perfecto |
+| hacia el juego | pitido, más agudo cuanto más juego            |
+| FULL JUEGO     | doble pitido agudo                            |
+
+Los sonidos son suaves y están pensados para audífonos: sin chasquidos, sin
+cortarse entre sí, y nunca quedan silenciados por la propia mezcla.
+
+<br clear="right">
+
+## Pantallas
+
+| Apps | Controles |
+|:----:|:---------:|
+| ![Pestaña Apps](docs/apps.png) | ![Pestaña Controles](docs/controles.png) |
+| Las apps que están sonando y cómo se tratan. Selecciona una y márcala como **juego**, **chat** o **ignorada** (por ejemplo, para que tu música no cambie). | Botones del mouse, teclas, número de posiciones, volumen mínimo, avisos y arranque. Todo se guarda solo. |
 
 ## Instalación
 
-1. Instala **Python 3.10+** desde <https://www.python.org/downloads/> (marca *Add Python to PATH*).
+### Opción A: ejecutable (recomendada)
+
+1. Instala **Python 3.10 o superior** desde <https://www.python.org/downloads/>
+   (marca *Add Python to PATH*). Sólo hace falta para compilar.
+2. Doble clic en **`instalar.bat`** y luego en **`compilar_exe.bat`**.
+3. Listo: `dist\MixingChat.exe`. Puedes copiarlo donde quieras.
+4. Opcional: **`crear_acceso_directo.bat`** pone un acceso directo con ícono en
+   el Escritorio.
+
+### Opción B: con Python
+
+1. Instala Python como en el paso 1.
 2. Doble clic en **`instalar.bat`**.
-3. Doble clic en **`iniciar.bat`**.
+3. Doble clic en **`iniciar.bat`** para abrir la app.
 
-Queda en la bandeja del sistema (junto al reloj); cerrar la ventana la oculta, "Salir" desde el ícono la cierra.
-Sólo corre una copia a la vez: si la abres de nuevo, aparece la ventana de la que ya está corriendo.
+### Para que arranque con Windows
 
-Opcional: **`compilar_exe.bat`** genera `dist\MixingChat.exe` (con su ícono) para no depender de Python.
-**`crear_acceso_directo.bat`** pone un acceso directo con el ícono en el Escritorio
-(al `.exe` si ya lo compilaste; si no, a la versión con Python).
-Para que arranque con Windows, pon un acceso directo al `.exe` (o a `iniciar.bat`) en
-`Win + R` → `shell:startup`.
+`Win + R` → `shell:startup` → copia ahí el acceso directo. Activa *Iniciar
+minimizado* en **Controles** para que arranque directo en la bandeja.
 
-## Configurar los botones del Razer Mamba
+La app queda en la **bandeja del sistema** (junto al reloj). Cerrar la ventana
+sólo la oculta; para salir: clic derecho en el ícono → **Salir**. Si la abres de
+nuevo mientras corre, aparece la ventana existente (nunca hay dos copias).
 
-**Opción A — sin tocar Synapse (más simple):** los botones laterales vienen como
-*Botón 4 / Botón 5* (Atrás / Adelante). MixingChat los escucha directamente.
-Si no quieres que además hagan "Atrás" en el navegador, activa
-*Controles → Bloquear su función original*.
+## Configurar los botones del mouse
 
-**Opción B — con Razer Synapse (recomendado si un juego usa los botones 4/5):**
-1. Synapse → Mamba Wireless → *Personalizar*.
-2. Botón lateral trasero → *Función de teclado* → **F13**.
-3. Botón lateral delantero → *Función de teclado* → **F14**.
-4. (Opcional) cualquier otro botón → **F15** para ir directo al **Centro**.
+**Sin software del fabricante (lo más simple).** Los botones laterales suelen
+venir como *Botón 4 / Botón 5* (Atrás / Adelante), y MixingChat los escucha
+directamente. Si no quieres que además hagan "Atrás" en el navegador, activa
+**Controles → Bloquear su función original**.
 
-F13–F15 no existen en el teclado, así que no chocan con nada en los juegos.
-Las teclas se cambian en la pestaña **Controles**.
+**Con el software del mouse (recomendado si un juego ya usa esos botones).**
+Asigna los botones a teclas que no existen en el teclado, así no chocan con
+nada:
 
-## Notas
+| Botón              | Tecla   | Acción          |
+|--------------------|---------|-----------------|
+| Lateral trasero    | **F13** | hacia el chat   |
+| Lateral delantero  | **F14** | hacia el juego  |
+| Otro (opcional)    | **F15** | volver al centro|
 
-- Si el juego tiene **chat de voz integrado** (Valorant, CS2, Fortnite…), ese audio
-  sale del mismo proceso que el juego y Windows no permite separarlo; el balance
-  funciona con chats externos (Discord, etc.).
-- Controla las apps del **dispositivo de salida predeterminado** de Windows: deja
-  los INZONE como predeterminados.
-- Si un juego corre **como administrador**, ejecuta MixingChat también como
-  administrador para que el mouse se detecte dentro del juego.
-- El aviso **visual** no aparece sobre juegos en *pantalla completa exclusiva*
-  (usa *ventana sin bordes* si lo quieres ver); el aviso **sonoro** sí funciona siempre.
+Ejemplo con **Razer Synapse**: dispositivo → *Personalizar* → botón lateral →
+*Función de teclado* → F13 / F14. En Logitech G HUB, SteelSeries GG, Corsair
+iCUE y similares es equivalente. Las teclas se pueden cambiar en
+**Controles**.
+
+## Cómo funciona
+
+Windows le da a cada app su propio volumen (lo que ves en el *Mezclador de
+volumen*). MixingChat revisa qué apps están sonando, clasifica cada una como
+**juego**, **chat** o **ignorada**, y ajusta su volumen según la posición:
+
+- **Chat**: la lista de apps de chat conocidas (editable).
+- **Juego**: por defecto, *todo lo que no sea chat ni ignorado*, así no tienes
+  que registrar cada juego. Si prefieres, puedes limitarlo a las apps que
+  marques como juego.
+- **Ignoradas**: no se tocan (por defecto, Spotify).
+
+Los cambios de volumen se hacen en una rampa suave para no generar clics en
+el audio. Las apps que abres después (un juego nuevo, una llamada) se ajustan
+solas, y al salir de MixingChat cada app vuelve a su volumen original.
+
+## Preguntas frecuentes
+
+**¿Funciona con el chat de voz integrado del juego (Valorant, CS2, Fortnite…)?**
+No. Ese audio sale del mismo programa que el juego y Windows no permite
+separarlo. Funciona con chats externos como Discord.
+
+**Los botones no responden dentro de un juego.**
+Algunos juegos corren como administrador y bloquean a los programas que no lo
+son. Abre MixingChat también como administrador.
+
+**No veo el aviso en pantalla mientras juego.**
+Los juegos en *pantalla completa exclusiva* tapan cualquier ventana. Usa el
+modo *ventana sin bordes* o guíate por el aviso sonoro.
+
+**Algunas apps no cambian de volumen.**
+MixingChat controla el **dispositivo de salida predeterminado** de Windows.
+Asegúrate de que tus audífonos lo sean.
+
+**Windows sigue mostrando un ícono viejo.**
+Windows guarda los íconos en caché. Ejecuta `ie4uinit.exe -show` o reinicia el
+Explorador.
 
 ## Desarrollo
+
+```
+mixingchat/
+  app.py              interfaz (tkinter), aviso en pantalla, bandeja
+  balance.py          lógica de posiciones y niveles (sin dependencias)
+  audio.py            volumen por app con Core Audio (pycaw)
+  inputs.py           botones del mouse y teclas globales (pynput)
+  sounds.py           generación y reproducción de los avisos sonoros
+  window.py           ícono y barra de título nativos de Windows
+  single_instance.py  una sola copia de la app
+  config.py           configuración en %APPDATA%\MixingChat\config.json
+tools/
+  make_icon.py        genera mixingchat/assets/icon.*
+  crear_acceso_directo.py
+tests/                pruebas unitarias
+```
 
 ```bash
 python -m unittest discover -s tests -t .
 python -m mixingchat
 ```
 
-Fuera de Windows arranca en *modo demo* (apps simuladas) para trabajar la interfaz.
+Fuera de Windows la app arranca en **modo demo** (con apps simuladas), útil
+para trabajar en la interfaz.
