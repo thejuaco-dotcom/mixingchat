@@ -535,44 +535,112 @@ class MixingChatApp:
         self.hint_lbl.configure(text=hint)
 
     # ================================================================ OSD
-    def _show_osd(self):
-        if self._osd is None or not self._osd.winfo_exists():
-            osd = tk.Toplevel(self.root)
-            osd.overrideredirect(True)
-            osd.configure(bg=PANEL)
-            try:
-                osd.attributes("-topmost", True)
-                osd.attributes("-alpha", 0.92)
-            except tk.TclError:
-                pass
-            self._osd_lbl = tk.Label(osd, bg=PANEL, fg=FG, font=("Segoe UI", 16, "bold"))
-            self._osd_lbl.pack(padx=24, pady=(12, 4))
-            self._osd_canvas = tk.Canvas(osd, width=240, height=14, bg=PANEL, highlightthickness=0)
-            self._osd_canvas.pack(padx=24, pady=(0, 14))
-            self._osd = osd
+    # Tamaño FIJO del aviso: no cambia con el texto ni con la posición.
+    OSD_W, OSD_H = 380, 118
+    OSD_KEY = "#010203"  # color que Windows vuelve transparente (esquinas redondeadas)
+
+    def _build_osd(self):
+        osd = tk.Toplevel(self.root)
+        osd.overrideredirect(True)
+        osd.withdraw()
+        rounded = False
+        try:
+            osd.attributes("-topmost", True)
+            if sys.platform == "win32":
+                osd.attributes("-transparentcolor", self.OSD_KEY)
+                rounded = True
+        except tk.TclError:
+            pass
+        bg = self.OSD_KEY if rounded else PANEL
+        osd.configure(bg=bg)
+        cv = tk.Canvas(osd, width=self.OSD_W, height=self.OSD_H, bg=bg,
+                       highlightthickness=0, bd=0)
+        cv.pack()
+        self._osd, self._osd_canvas, self._osd_rounded = osd, cv, rounded
+        self._osd_alpha_job = None
+
+    @staticmethod
+    def _round_rect(cv, x1, y1, x2, y2, r, **kw):
+        pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2,
+               x2 - r, y2, x1 + r, y2, x1, y2, x1, y2 - r, x1, y1 + r, x1, y1]
+        return cv.create_polygon(pts, smooth=True, **kw)
+
+    def _draw_osd(self):
+        cv, W, H = self._osd_canvas, self.OSD_W, self.OSD_H
+        cv.delete("all")
+        if self._osd_rounded:
+            self._round_rect(cv, 1, 1, W - 2, H - 2, 22, fill=PANEL, outline="#2c313c", width=2)
+        else:
+            cv.create_rectangle(0, 0, W - 1, H - 1, fill=PANEL, outline="#2c313c", width=2)
 
         lv = self.balance.levels()
-        pos = self.balance.position
+        pos, steps = self.balance.position, self.balance.steps
         color = GAME_C if pos > 0 else CHAT_C if pos < 0 else CENTER_C
-        self._osd_lbl.configure(text=f"{self.balance.label()}   🎮 {round(lv.game*100)}%  🎧 {round(lv.chat*100)}%",
-                                fg=color)
-        cv = self._osd_canvas
-        cv.delete("all")
-        cv.create_rectangle(0, 4, 120, 10, fill=CHAT_C, width=0)
-        cv.create_rectangle(120, 4, 240, 10, fill=GAME_C, width=0)
-        x = 120 + 120 * self.balance.ratio
-        cv.create_oval(x - 7, 0, x + 7, 14, fill=color, outline=BG, width=2)
+
+        # Fila superior: chat a la izquierda, estado al centro, juego a la derecha.
+        y_top = 30
+        cv.create_text(24, y_top - 8, text="CHAT", anchor="w", fill=MUTED, font=("Segoe UI", 8, "bold"))
+        cv.create_text(24, y_top + 10, text=f"{round(lv.chat * 100)}%", anchor="w",
+                       fill=CHAT_C, font=("Segoe UI", 14, "bold"))
+        cv.create_text(W - 24, y_top - 8, text="JUEGO", anchor="e", fill=MUTED, font=("Segoe UI", 8, "bold"))
+        cv.create_text(W - 24, y_top + 10, text=f"{round(lv.game * 100)}%", anchor="e",
+                       fill=GAME_C, font=("Segoe UI", 14, "bold"))
+        cv.create_text(W / 2, y_top + 2, text=self.balance.label(), fill=color,
+                       font=("Segoe UI", 15, "bold"))
+
+        # Pista con una marca por posición; se rellena desde el centro hasta el cursor.
+        y = 82
+        x0, x1 = 34, W - 34
+        n = steps * 2 + 1
+        xs = [x0 + i * (x1 - x0) / (n - 1) for i in range(n)]
+        xc, xk = xs[steps], xs[pos + steps]
+        cv.create_line(x0, y, x1, y, fill=PANEL_2, width=6, capstyle="round")
+        if pos != 0:
+            cv.create_line(xc, y, xk, y, fill=color, width=6, capstyle="round")
+        for i, x in enumerate(xs):
+            if i == steps:
+                cv.create_line(x, y - 11, x, y + 11, fill=CENTER_C if pos == 0 else MUTED, width=2)
+            else:
+                filled = min(xc, xk) <= x <= max(xc, xk) and pos != 0
+                cv.create_oval(x - 3, y - 3, x + 3, y + 3, width=0,
+                               fill=BG if filled else MUTED)
+        cv.create_oval(xk - 11, y - 11, xk + 11, y + 11, fill=color, outline=PANEL, width=3)
+
+    def _set_osd_alpha(self, value):
+        try:
+            self._osd.attributes("-alpha", value)
+        except tk.TclError:
+            pass
+
+    def _fade_osd(self, value):
+        """Desvanece el aviso en vez de hacerlo desaparecer de golpe."""
+        if value <= 0.05:
+            self._osd.withdraw()
+            self._osd_alpha_job = None
+            return
+        self._set_osd_alpha(value)
+        self._osd_alpha_job = self.root.after(16, self._fade_osd, value - 0.08)
+
+    def _show_osd(self):
+        if self._osd is None or not self._osd.winfo_exists():
+            self._build_osd()
+        if self._osd_alpha_job:
+            self.root.after_cancel(self._osd_alpha_job)
+            self._osd_alpha_job = None
+        self._draw_osd()
 
         osd = self._osd
-        osd.deiconify()
-        osd.update_idletasks()
         sw, sh = osd.winfo_screenwidth(), osd.winfo_screenheight()
-        w, h = osd.winfo_reqwidth(), osd.winfo_reqheight()
-        osd.geometry(f"+{(sw - w) // 2}+{int(sh * 0.82) - h}")
+        x = (sw - self.OSD_W) // 2
+        y = int(sh * 0.86) - self.OSD_H
+        osd.geometry(f"{self.OSD_W}x{self.OSD_H}+{x}+{y}")
+        self._set_osd_alpha(0.94)
+        osd.deiconify()
         osd.lift()
         if self._osd_job:
             self.root.after_cancel(self._osd_job)
-        self._osd_job = self.root.after(int(self.cfg.get("osd_seconds", 1.2) * 1000), osd.withdraw)
+        self._osd_job = self.root.after(int(self.cfg.get("osd_seconds", 1.2) * 1000),
+                                        lambda: self._fade_osd(0.94))
 
     # ========================================================== bandeja
     def _setup_tray(self):
