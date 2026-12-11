@@ -42,6 +42,10 @@ Se activa/desactiva y se ajusta su volumen en **Controles → Otros** (botón *P
 para escuchar chat → centro → juego). El pitido nunca se ve afectado por el balance:
 MixingChat excluye su propio audio.
 
+Para evitar chasquidos: el volumen cambia en una rampa suave (~0,16 s), los avisos
+nunca se cortan entre sí y se reproducen por una salida de audio que queda
+abierta (así el driver no hace "pop" al abrir/cerrar en cada pitido).
+
 ## Cómo funciona
 
 Windows le da a cada app su propio volumen (lo que ves en *Mezclador de volumen*).

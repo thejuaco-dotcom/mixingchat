@@ -523,7 +523,8 @@ class MixingChatApp:
     def _refresh_status(self):
         audio = "Audio: Windows" if self.backend.available else "Audio: modo demo (no es Windows)"
         inp = "Entrada: OK" if not self.inputs.error else "Entrada: error"
-        self.status_lbl.configure(text=f"{audio}  ·  {inp}")
+        snd = f"Sonido: {self.sound.engine}"
+        self.status_lbl.configure(text=f"{audio}  ·  {inp}  ·  {snd}")
         g = "delantero" if self.cfg["mouse_button_game"] == "x2" else "trasero"
         c = "trasero" if g == "delantero" else "delantero"
         hint = (f"Botón lateral {g} → más JUEGO · botón {c} → más CHAT. "
@@ -621,6 +622,7 @@ class MixingChatApp:
 
     def _quit(self):
         self.inputs.stop()
+        self.sound.close()
         try:
             self.backend.restore()
         except Exception:

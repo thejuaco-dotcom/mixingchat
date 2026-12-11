@@ -48,15 +48,15 @@ def _tone(freq: float, ms: int, volume: float) -> list[float]:
 
 
 def _chime(freqs: list[float], ms: int, volume: float) -> list[float]:
-    """Acorde tipo campana: ataque suave y decaimiento exponencial."""
+    """Acorde tipo campana suave: ataque de 20 ms (sin golpe) y decaimiento lento."""
     n = int(RATE * ms / 1000)
-    attack = int(RATE * 0.006)
-    tail = int(RATE * 0.02)
-    gain = volume * 0.8
+    attack = int(RATE * 0.020)
+    tail = int(RATE * 0.040)
+    gain = volume * 0.6
     out = []
     for i in range(n):
         t = i / RATE
-        env = math.exp(-t * 8.0)
+        env = math.exp(-max(0.0, t - attack / RATE) * 6.0)
         if i < attack:
             env *= 0.5 - 0.5 * math.cos(math.pi * i / attack)
         if i > n - 1 - tail:
@@ -81,7 +81,7 @@ def cue_samples(ratio: float, volume: float) -> list[float]:
     if abs(ratio) < 1e-6:
         # Centro: dos golpes de acorde (quinta justa) en el tono medio.
         chord = [CENTER_HZ, CENTER_HZ * 1.5]
-        return lead + _chime(chord, 140, volume) + _chime(chord, 340, volume)
+        return lead + _chime(chord, 170, volume) + _silence(20) + _chime(chord, 380, volume)
     freq = position_freq(ratio)
     if abs(ratio) >= 0.999:
         # Extremo: doble pitido al mismo tono (sin subir más).
@@ -104,15 +104,75 @@ def to_wav_bytes(samples: list[float]) -> bytes:
     return buf.getvalue()
 
 
-class SoundCue:
-    """Reproduce los avisos de forma asíncrona (no bloquea la interfaz)."""
+class _StreamPlayer:
+    """Salida de audio que queda abierta todo el tiempo (con silencio).
+
+    Abrir y cerrar la salida en cada pitido (lo que hace PlaySound) provoca
+    "pops" en muchos drivers. Con el stream siempre abierto, los pitidos se
+    mezclan dentro de él y no hay aperturas ni cortes.
+    """
 
     def __init__(self):
-        self._dir = Path(tempfile.gettempdir()) / "MixingChat_sounds_v3"
+        import threading
+
+        import numpy as np
+        import sounddevice as sd
+
+        self._np = np
+        self._lock = threading.Lock()
+        self._voices: list[list] = []  # [buffer estéreo, posición]
+        self._stream = sd.OutputStream(
+            samplerate=RATE, channels=2, dtype="float32", callback=self._callback, latency="low"
+        )
+        self._stream.start()
+
+    def _callback(self, outdata, frames, _time, _status):
+        outdata.fill(0)
+        with self._lock:
+            alive = []
+            for voice in self._voices:
+                buf, pos = voice
+                chunk = buf[pos:pos + frames]
+                outdata[: len(chunk)] += chunk
+                voice[1] = pos + len(chunk)
+                if voice[1] < len(buf):
+                    alive.append(voice)
+            self._voices = alive
+        self._np.clip(outdata, -1.0, 1.0, out=outdata)
+
+    def play(self, samples: list[float]) -> None:
+        mono = self._np.asarray(samples, dtype=self._np.float32)
+        stereo = self._np.repeat(mono[:, None], 2, axis=1)
+        with self._lock:
+            self._voices.append([stereo, 0])
+
+    def close(self) -> None:
+        try:
+            self._stream.stop()
+            self._stream.close()
+        except Exception:
+            pass
+
+
+class SoundCue:
+    """Reproduce los avisos sin bloquear la interfaz.
+
+    Usa una salida persistente (sounddevice) si está disponible; si no,
+    PlaySound de Windows como respaldo.
+    """
+
+    def __init__(self):
+        self._dir = Path(tempfile.gettempdir()) / "MixingChat_sounds_v4"
         self._cache: dict[tuple, Path] = {}
+        self._samples: dict[tuple, list[float]] = {}
         self._durations: dict[float, float] = {}
+        self._stream = None
         self._winsound = None
-        if sys.platform == "win32":
+        try:
+            self._stream = _StreamPlayer()
+        except Exception:
+            self._stream = None
+        if self._stream is None and sys.platform == "win32":
             try:
                 import winsound
 
@@ -122,7 +182,19 @@ class SoundCue:
 
     @property
     def available(self) -> bool:
-        return self._winsound is not None
+        return self._stream is not None or self._winsound is not None
+
+    @property
+    def engine(self) -> str:
+        if self._stream is not None:
+            return "continuo"
+        return "PlaySound" if self._winsound is not None else "ninguno"
+
+    def _samples_for(self, ratio: float, volume: float) -> list[float]:
+        key = (round(ratio, 4), round(volume, 2))
+        if key not in self._samples:
+            self._samples[key] = cue_samples(ratio, volume)
+        return self._samples[key]
 
     def _file_for(self, ratio: float, volume: float) -> Path:
         key = (round(ratio, 4), round(volume, 2))
@@ -130,7 +202,7 @@ class SoundCue:
         if path is None or not path.exists():
             self._dir.mkdir(parents=True, exist_ok=True)
             path = self._dir / f"cue_{key[0]:+.4f}_{key[1]:.2f}.wav"
-            path.write_bytes(to_wav_bytes(cue_samples(ratio, volume)))
+            path.write_bytes(to_wav_bytes(self._samples_for(ratio, volume)))
             self._cache[key] = path
         return path
 
@@ -138,15 +210,20 @@ class SoundCue:
         """Duración del aviso en segundos (no depende del volumen)."""
         key = round(ratio, 4)
         if key not in self._durations:
-            self._durations[key] = len(cue_samples(ratio, volume)) / RATE
+            self._durations[key] = len(self._samples_for(ratio, volume)) / RATE
         return self._durations[key]
 
     def play(self, ratio: float, volume: float) -> None:
-        if self._winsound is None:
-            return
         try:
-            path = self._file_for(ratio, volume)
-            ws = self._winsound
-            ws.PlaySound(str(path), ws.SND_FILENAME | ws.SND_ASYNC | ws.SND_NODEFAULT)
+            if self._stream is not None:
+                self._stream.play(self._samples_for(ratio, volume))
+            elif self._winsound is not None:
+                ws = self._winsound
+                path = self._file_for(ratio, volume)
+                ws.PlaySound(str(path), ws.SND_FILENAME | ws.SND_ASYNC | ws.SND_NODEFAULT)
         except Exception:
             pass
+
+    def close(self) -> None:
+        if self._stream is not None:
+            self._stream.close()

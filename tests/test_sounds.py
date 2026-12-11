@@ -56,6 +56,35 @@ class SoundTests(unittest.TestCase):
         from mixingchat.sounds import position_freq
         self.assertLess(position_freq(1.0), 900)
 
+    def test_center_attack_is_gentle(self):
+        from mixingchat.sounds import LEAD_IN_MS, RATE
+        samples = cue_samples(0.0, 1.0)
+        start = int(RATE * LEAD_IN_MS / 1000)
+        first_5ms = samples[start:start + int(RATE * 0.005)]
+        peak = max(abs(x) for x in samples)
+        # En los primeros 5 ms no llega ni a 1/5 del pico: sin "golpe".
+        self.assertLess(max(abs(x) for x in first_5ms), peak / 5)
+
+    def test_stream_mixer_never_cuts(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("numpy no instalado")
+        import threading
+        from mixingchat.sounds import _StreamPlayer
+        p = _StreamPlayer.__new__(_StreamPlayer)
+        p._np, p._lock, p._voices = np, threading.Lock(), []
+        p.play([0.5] * 1000)
+        out = np.zeros((600, 2), dtype=np.float32)
+        p._callback(out, 600, None, None)
+        p.play([0.25] * 300)  # llega otro aviso: se mezcla, no corta
+        out2 = np.zeros((600, 2), dtype=np.float32)
+        p._callback(out2, 600, None, None)
+        self.assertAlmostEqual(float(out2[0, 0]), 0.75)
+        self.assertAlmostEqual(float(out2[350, 1]), 0.5)
+        self.assertAlmostEqual(float(out2[450, 0]), 0.0)
+        self.assertEqual(p._voices, [])
+
     def test_volume_scales(self):
         quiet = max(abs(s) for s in cue_samples(0.0, 0.1))
         loud = max(abs(s) for s in cue_samples(0.0, 0.9))
