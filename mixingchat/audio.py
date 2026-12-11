@@ -8,6 +8,7 @@ que corresponde al balance actual.
 
 from __future__ import annotations
 
+import os
 import sys
 from dataclasses import dataclass
 
@@ -59,6 +60,7 @@ class WindowsAudioBackend:
 
     def apply(self, game: float, chat: float, cfg: dict) -> list[SessionInfo]:
         result: list[SessionInfo] = []
+        own_pid = os.getpid()
         for s in self._sessions():
             proc = s.Process
             if proc is None:  # "Sonidos del sistema"
@@ -68,6 +70,9 @@ class WindowsAudioBackend:
                 pid = s.ProcessId
                 vol = s.SimpleAudioVolume
             except Exception:
+                continue
+            # Nunca tocar el volumen de MixingChat (sus pitidos deben oírse siempre).
+            if pid == own_pid:
                 continue
             kind = classify(name, cfg)
             try:

@@ -48,8 +48,12 @@ DEFAULT_CONFIG: dict = {
     "ignored_apps": [
         "Spotify.exe",
         "MixingChat.exe",
+        "pythonw.exe",
     ],
     "show_osd": True,
+    # Aviso sonoro al moverse (se oye aunque el juego esté en pantalla completa).
+    "sound_feedback": True,
+    "sound_volume": 0.35,
     "osd_seconds": 1.2,
     "start_minimized": False,
 }

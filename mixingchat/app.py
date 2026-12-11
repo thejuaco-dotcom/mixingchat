@@ -11,6 +11,7 @@ from .audio import CHAT, GAME, IGNORED, create_backend
 from .balance import Balance
 from .config import config_path, load_config, save_config
 from .inputs import InputListener
+from .sounds import SoundCue
 
 # ---------------------------------------------------------------- paleta
 BG = "#121418"
@@ -37,6 +38,7 @@ class MixingChatApp:
             position=self.cfg["position"] if self.cfg["remember_position"] else 0,
         )
         self.backend = create_backend()
+        self.sound = SoundCue()
         self.events: queue.Queue = queue.Queue()
         self.inputs = InputListener(self.cfg, lambda a: self.events.put(("action", a)))
         self.tray = None
@@ -61,8 +63,8 @@ class MixingChatApp:
         r = self.root
         r.title("MixingChat — Juego ⇄ Chat")
         r.configure(bg=BG)
-        r.geometry("500x660")
-        r.minsize(460, 600)
+        r.geometry("500x720")
+        r.minsize(460, 680)
         r.protocol("WM_DELETE_WINDOW", self._on_close)
 
         style = ttk.Style(r)
@@ -328,6 +330,18 @@ class MixingChatApp:
         self.osd_var = tk.BooleanVar(value=self.cfg["show_osd"])
         ttk.Checkbutton(tab, text="Mostrar aviso en pantalla al cambiar", variable=self.osd_var,
                         command=self._on_settings_changed).pack(anchor="w")
+        self.sound_var = tk.BooleanVar(value=self.cfg["sound_feedback"])
+        ttk.Checkbutton(tab, text="Aviso sonoro al cambiar (se oye en pantalla completa)",
+                        variable=self.sound_var, command=self._on_settings_changed).pack(anchor="w")
+        r3 = tk.Frame(tab, bg=PANEL)
+        r3.pack(fill="x", pady=2)
+        tk.Label(r3, text="    Volumen del aviso", bg=PANEL, fg=FG).pack(side="left")
+        ttk.Button(r3, text="Probar", command=self._test_sound).pack(side="right")
+        self.sound_vol_lbl = tk.Label(r3, text=f"{round(self.cfg['sound_volume'] * 100)}%", bg=PANEL, fg=MUTED, width=5)
+        self.sound_vol_lbl.pack(side="right")
+        self.sound_vol_var = tk.DoubleVar(value=self.cfg["sound_volume"] * 100)
+        ttk.Scale(r3, from_=5, to=100, variable=self.sound_vol_var, length=120,
+                  command=lambda v: self._on_settings_changed()).pack(side="right", padx=6)
         self.remember_var = tk.BooleanVar(value=self.cfg["remember_position"])
         ttk.Checkbutton(tab, text="Recordar la posición al reiniciar", variable=self.remember_var,
                         command=self._on_settings_changed).pack(anchor="w")
@@ -355,6 +369,8 @@ class MixingChatApp:
         self._apply_now()
         if show_osd and self.cfg.get("show_osd"):
             self._show_osd()
+        if show_osd and self.cfg.get("sound_feedback"):
+            self.sound.play(self.balance.ratio, self.cfg.get("sound_volume", 0.35))
         if self.cfg.get("remember_position"):
             self.cfg["position"] = self.balance.position
             save_config(self.cfg)
@@ -399,12 +415,22 @@ class MixingChatApp:
         self.balance.min_volume = mv
         self.min_lbl.configure(text=f"{round(mv * 100)}%")
         self.cfg["show_osd"] = self.osd_var.get()
+        self.cfg["sound_feedback"] = self.sound_var.get()
+        sv = round(self.sound_vol_var.get()) / 100
+        self.cfg["sound_volume"] = sv
+        self.sound_vol_lbl.configure(text=f"{round(sv * 100)}%")
         self.cfg["remember_position"] = self.remember_var.get()
         self.cfg["start_minimized"] = self.minimized_var.get()
         self.cfg["position"] = self.balance.position
         save_config(self.cfg)
         self._render_balance()
         self._apply_now()
+
+    def _test_sound(self):
+        """Reproduce la secuencia chat -> centro -> juego para reconocer los tonos."""
+        vol = self.cfg.get("sound_volume", 0.35)
+        for i, r in enumerate((-1.0, 0.0, 1.0)):
+            self.root.after(i * 450, lambda r=r: self.sound.play(r, vol))
 
     def _on_input_changed(self):
         self.cfg["mouse_enabled"] = self.mouse_enabled_var.get()

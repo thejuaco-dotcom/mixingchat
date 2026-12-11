@@ -20,6 +20,22 @@ pero funciona con cualquier mouse con botones 4/5 y cualquier audífono.
 - Desde un extremo, un toque al botón contrario vuelve al **Centro**.
 - Se puede invertir, usar 5/7/9/11 posiciones en vez de 3, y mostrar un aviso en pantalla al cambiar.
 
+### Aviso sonoro (para pantalla completa)
+
+Cada cambio suena con un tono distinto, así sabes dónde quedaste sin mirar:
+
+| Posición      | Sonido                                   |
+|---------------|------------------------------------------|
+| FULL CHAT     | doble pitido **grave** que baja          |
+| hacia el chat | pitido grave                             |
+| CENTRO        | pitido medio, corto                      |
+| hacia el juego| pitido agudo                             |
+| FULL JUEGO    | doble pitido **agudo** que sube          |
+
+Se activa/desactiva y se ajusta su volumen en **Controles → Otros** (botón *Probar*
+para escuchar chat → centro → juego). El pitido nunca se ve afectado por el balance:
+MixingChat excluye su propio audio.
+
 ## Cómo funciona
 
 Windows le da a cada app su propio volumen (lo que ves en *Mezclador de volumen*).
@@ -70,8 +86,8 @@ Las teclas se cambian en la pestaña **Controles**.
   los INZONE como predeterminados.
 - Si un juego corre **como administrador**, ejecuta MixingChat también como
   administrador para que el mouse se detecte dentro del juego.
-- El aviso en pantalla no aparece sobre juegos en *pantalla completa exclusiva*;
-  usa *ventana sin bordes* si lo quieres ver.
+- El aviso **visual** no aparece sobre juegos en *pantalla completa exclusiva*
+  (usa *ventana sin bordes* si lo quieres ver); el aviso **sonoro** sí funciona siempre.
 
 ## Desarrollo
 
