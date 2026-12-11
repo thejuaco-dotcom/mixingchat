@@ -2,7 +2,8 @@
 
 El tono indica la posición sin mirar:
   - hacia el CHAT  -> tonos graves; FULL CHAT = doble pitido grave descendente
-  - CENTRO         -> un pitido medio, corto y neutro
+  - CENTRO         -> "ding" de confirmación: acorde de dos notas con cola
+                      larga, distinto a todo lo demás (centrado perfecto)
   - hacia el JUEGO -> tonos agudos; FULL JUEGO = doble pitido agudo ascendente
 """
 
@@ -32,6 +33,22 @@ def _tone(freq: float, ms: int, volume: float) -> list[float]:
     return out
 
 
+def _chime(freqs: list[float], ms: int, volume: float) -> list[float]:
+    """Acorde tipo campana: ataque rápido y decaimiento exponencial."""
+    n = int(RATE * ms / 1000)
+    attack = max(1, int(RATE * 0.004))
+    out = []
+    for i in range(n):
+        t = i / RATE
+        env = min(1.0, i / attack) * math.exp(-t * 9.0)
+        s = sum(math.sin(2 * math.pi * f * t) for f in freqs) / len(freqs)
+        out.append(volume * env * s)
+    tail = max(1, int(RATE * 0.01))
+    for i in range(tail):  # cierre suave
+        out[n - 1 - i] *= i / tail
+    return out
+
+
 def _silence(ms: int) -> list[float]:
     return [0.0] * int(RATE * ms / 1000)
 
@@ -40,7 +57,9 @@ def cue_samples(ratio: float, volume: float) -> list[float]:
     """Muestras para la posición `ratio` (-1 full chat ... +1 full juego)."""
     volume = max(0.0, min(1.0, volume))
     if abs(ratio) < 1e-6:
-        return _tone(CENTER_HZ, 90, volume)
+        # Centro: dos golpes de acorde (quinta justa) en el tono medio.
+        chord = [CENTER_HZ, CENTER_HZ * 1.5]
+        return _chime(chord, 140, volume) + _chime(chord, 320, volume)
     # Una octava hacia cada lado según la posición.
     freq = CENTER_HZ * (2 ** (ratio * 0.75))
     if abs(ratio) >= 0.999:

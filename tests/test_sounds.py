@@ -21,11 +21,19 @@ class SoundTests(unittest.TestCase):
 
     def test_pitch_follows_position(self):
         chat = _dominant_freq(cue_samples(-0.5, 0.5))
-        center = _dominant_freq(cue_samples(0.0, 0.5))
+        near_chat = _dominant_freq(cue_samples(-1 / 3, 0.5))
+        near_game = _dominant_freq(cue_samples(1 / 3, 0.5))
         game = _dominant_freq(cue_samples(0.5, 0.5))
-        self.assertLess(chat, center)
-        self.assertLess(center, game)
-        self.assertAlmostEqual(center, CENTER_HZ, delta=40)
+        self.assertLess(chat, near_chat)
+        self.assertLess(near_chat, CENTER_HZ)
+        self.assertLess(CENTER_HZ, near_game)
+        self.assertLess(near_game, game)
+
+    def test_center_is_distinct(self):
+        center = cue_samples(0.0, 0.5)
+        step = cue_samples(1 / 3, 0.5)
+        # El centro es claramente más largo que un paso (acorde con cola).
+        self.assertGreater(len(center), 2 * len(step))
 
     def test_extremes_are_double_beep(self):
         self.assertGreater(len(cue_samples(1.0, 0.5)), len(cue_samples(0.5, 0.5)))

@@ -7,18 +7,24 @@ pero funciona con cualquier mouse con botones 4/5 y cualquier audífono.
 
 ![captura](docs/captura.png)
 
+Son **7 posiciones** (3 por lado + centro); se puede subir a 9 u 11.
+
 | Posición       | Juego | Chat |
 |----------------|:-----:|:----:|
 | **FULL CHAT**  | 0 %*  | 100 %|
+| chat 2/3       | 33 %  | 100 %|
+| chat 1/3       | 67 %  | 100 %|
 | **CENTRO**     | 100 % | 100 %|
+| juego 1/3      | 100 % | 67 % |
+| juego 2/3      | 100 % | 33 % |
 | **FULL JUEGO** | 100 % | 0 %* |
 
 \* Configurable: "Volumen mínimo en el extremo" (p. ej. 15 % para no perder del todo el otro lado).
 
 - Botón lateral **delantero** → mueve hacia **Juego**.
 - Botón lateral **trasero** → mueve hacia **Chat**.
-- Desde un extremo, un toque al botón contrario vuelve al **Centro**.
-- Se puede invertir, usar 5/7/9/11 posiciones en vez de 3, y mostrar un aviso en pantalla al cambiar.
+- Cada toque avanza una posición; de extremo a extremo son 6 toques.
+- Se puede invertir los botones y mostrar un aviso en pantalla al cambiar.
 
 ### Aviso sonoro (para pantalla completa)
 
@@ -27,9 +33,9 @@ Cada cambio suena con un tono distinto, así sabes dónde quedaste sin mirar:
 | Posición      | Sonido                                   |
 |---------------|------------------------------------------|
 | FULL CHAT     | doble pitido **grave** que baja          |
-| hacia el chat | pitido grave                             |
-| CENTRO        | pitido medio, corto                      |
-| hacia el juego| pitido agudo                             |
+| hacia el chat | pitido simple, más grave cuanto más chat |
+| **CENTRO**    | **"ding-ding" de campana** (acorde con eco): centrado perfecto |
+| hacia el juego| pitido simple, más agudo cuanto más juego|
 | FULL JUEGO    | doble pitido **agudo** que sube          |
 
 Se activa/desactiva y se ajusta su volumen en **Controles → Otros** (botón *Probar*

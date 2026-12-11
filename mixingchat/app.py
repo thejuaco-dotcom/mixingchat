@@ -23,7 +23,8 @@ GAME_C = "#35d08a"
 CHAT_C = "#8f7bff"
 CENTER_C = "#f2f4f8"
 
-POSITIONS = {"3 (Chat / Centro / Juego)": 1, "5": 2, "7": 3, "9": 4, "11": 5}
+POSITIONS = {"7 (3 por lado + centro)": 3, "9 (4 por lado + centro)": 4, "11 (5 por lado + centro)": 5}
+MIN_STEPS = 3  # 7 posiciones como mínimo
 APPLY_MS = 800
 POLL_MS = 25
 
@@ -32,6 +33,10 @@ class MixingChatApp:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.cfg = load_config()
+        # Configs antiguas (3 o 5 posiciones) pasan a 7.
+        self.cfg["steps_per_side"] = max(MIN_STEPS, int(self.cfg["steps_per_side"]))
+        if abs(self.cfg["position"]) > self.cfg["steps_per_side"]:
+            self.cfg["position"] = 0
         self.balance = Balance(
             steps=self.cfg["steps_per_side"],
             min_volume=self.cfg["min_volume"],
@@ -312,7 +317,7 @@ class MixingChatApp:
         r1.pack(fill="x", pady=2)
         tk.Label(r1, text="Posiciones", bg=PANEL, fg=FG).pack(side="left")
         inv = {v: k for k, v in POSITIONS.items()}
-        self.steps_var = tk.StringVar(value=inv.get(self.cfg["steps_per_side"], "3 (Chat / Centro / Juego)"))
+        self.steps_var = tk.StringVar(value=inv.get(self.cfg["steps_per_side"], next(iter(POSITIONS))))
         cb = ttk.Combobox(r1, values=list(POSITIONS), textvariable=self.steps_var, state="readonly", width=24)
         cb.pack(side="right")
         cb.bind("<<ComboboxSelected>>", lambda e: self._on_settings_changed())
@@ -407,7 +412,7 @@ class MixingChatApp:
 
     def _on_settings_changed(self):
         self.cfg["game_mode"] = self.game_mode_var.get()
-        steps = POSITIONS.get(self.steps_var.get(), 1)
+        steps = POSITIONS.get(self.steps_var.get(), MIN_STEPS)
         self.cfg["steps_per_side"] = steps
         self.balance.set_steps(steps)
         mv = round(self.min_var.get()) / 100

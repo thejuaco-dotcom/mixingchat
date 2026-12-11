@@ -8,8 +8,8 @@ import os
 from pathlib import Path
 
 DEFAULT_CONFIG: dict = {
-    # Resolución: 1 paso por lado = 3 posiciones (Chat / Centro / Juego).
-    "steps_per_side": 1,
+    # Resolución: 3 pasos por lado = 7 posiciones (mínimo).
+    "steps_per_side": 3,
     # Volumen al que baja el lado "perdedor" en el extremo (0.0 = silencio).
     "min_volume": 0.0,
     "position": 0,

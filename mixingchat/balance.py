@@ -5,7 +5,7 @@ La posición es un entero en [-steps, +steps]:
      0      -> CENTRO     (ambos al 100 %)
     +steps  -> FULL JUEGO (el chat baja al mínimo)
 
-Con steps = 1 hay exactamente 3 posiciones: Chat / Centro / Juego.
+La app usa steps >= 3 (7 posiciones o más).
 """
 
 from __future__ import annotations
