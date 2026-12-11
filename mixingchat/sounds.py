@@ -1,10 +1,10 @@
 """Aviso sonoro al mover el balance (útil en pantalla completa, donde no se ve el OSD).
 
 El tono indica la posición sin mirar:
-  - hacia el CHAT  -> tonos graves; FULL CHAT = doble pitido grave descendente
+  - hacia el CHAT  -> tonos graves; FULL CHAT = doble pitido grave
   - CENTRO         -> "ding" de confirmación: acorde de dos notas con cola
                       larga, distinto a todo lo demás (centrado perfecto)
-  - hacia el JUEGO -> tonos agudos; FULL JUEGO = doble pitido agudo ascendente
+  - hacia el JUEGO -> tonos agudos; FULL JUEGO = doble pitido agudo
 """
 
 from __future__ import annotations
@@ -17,35 +17,52 @@ import tempfile
 import wave
 from pathlib import Path
 
-RATE = 44100
-CENTER_HZ = 660.0
+RATE = 48000  # frecuencia nativa de la mayoría de audífonos: Windows no re-muestrea
+CENTER_HZ = 600.0
+# Rango total: media octava hacia cada lado (FULL JUEGO ~850 Hz, FULL CHAT ~425 Hz).
+# Más agudo que eso se vuelve chillón en audífonos cerrados.
+OCTAVES_PER_SIDE = 0.5
+LEAD_IN_MS = 20  # silencio inicial: evita el "pop" al abrir el dispositivo de audio
+
+
+def _envelope(i: int, n: int, fade: int) -> float:
+    """Rampa coseno (suave) al inicio y al final: sin chasquidos."""
+    if i < fade:
+        return 0.5 - 0.5 * math.cos(math.pi * i / fade)
+    if i > n - 1 - fade:
+        return 0.5 - 0.5 * math.cos(math.pi * (n - 1 - i) / fade)
+    return 1.0
+
+
+def _loudness(freq: float) -> float:
+    """Los agudos se perciben más fuertes: se atenúan un poco para igualar."""
+    return min(1.0, (CENTER_HZ / freq) ** 0.6)
 
 
 def _tone(freq: float, ms: int, volume: float) -> list[float]:
+    """Seno puro (sin armónicos) con rampas largas."""
     n = int(RATE * ms / 1000)
-    fade = max(1, int(RATE * 0.008))  # rampas de 8 ms para evitar "clicks"
-    out = []
-    for i in range(n):
-        env = min(1.0, i / fade, (n - 1 - i) / fade)
-        s = math.sin(2 * math.pi * freq * i / RATE)
-        s += 0.25 * math.sin(4 * math.pi * freq * i / RATE)  # algo de cuerpo
-        out.append(volume * env * s / 1.25)
-    return out
+    fade = min(n // 2, int(RATE * 0.018))
+    gain = volume * _loudness(freq) * 0.8
+    return [gain * _envelope(i, n, fade) * math.sin(2 * math.pi * freq * i / RATE) for i in range(n)]
 
 
 def _chime(freqs: list[float], ms: int, volume: float) -> list[float]:
-    """Acorde tipo campana: ataque rápido y decaimiento exponencial."""
+    """Acorde tipo campana: ataque suave y decaimiento exponencial."""
     n = int(RATE * ms / 1000)
-    attack = max(1, int(RATE * 0.004))
+    attack = int(RATE * 0.006)
+    tail = int(RATE * 0.02)
+    gain = volume * 0.8
     out = []
     for i in range(n):
         t = i / RATE
-        env = min(1.0, i / attack) * math.exp(-t * 9.0)
+        env = math.exp(-t * 8.0)
+        if i < attack:
+            env *= 0.5 - 0.5 * math.cos(math.pi * i / attack)
+        if i > n - 1 - tail:
+            env *= 0.5 - 0.5 * math.cos(math.pi * (n - 1 - i) / tail)
         s = sum(math.sin(2 * math.pi * f * t) for f in freqs) / len(freqs)
-        out.append(volume * env * s)
-    tail = max(1, int(RATE * 0.01))
-    for i in range(tail):  # cierre suave
-        out[n - 1 - i] *= i / tail
+        out.append(gain * env * s)
     return out
 
 
@@ -53,19 +70,23 @@ def _silence(ms: int) -> list[float]:
     return [0.0] * int(RATE * ms / 1000)
 
 
+def position_freq(ratio: float) -> float:
+    return CENTER_HZ * (2 ** (ratio * OCTAVES_PER_SIDE))
+
+
 def cue_samples(ratio: float, volume: float) -> list[float]:
     """Muestras para la posición `ratio` (-1 full chat ... +1 full juego)."""
     volume = max(0.0, min(1.0, volume))
+    lead = _silence(LEAD_IN_MS)
     if abs(ratio) < 1e-6:
         # Centro: dos golpes de acorde (quinta justa) en el tono medio.
         chord = [CENTER_HZ, CENTER_HZ * 1.5]
-        return _chime(chord, 140, volume) + _chime(chord, 320, volume)
-    # Una octava hacia cada lado según la posición.
-    freq = CENTER_HZ * (2 ** (ratio * 0.75))
+        return lead + _chime(chord, 140, volume) + _chime(chord, 340, volume)
+    freq = position_freq(ratio)
     if abs(ratio) >= 0.999:
-        second = freq * (2 ** (0.25 if ratio > 0 else -0.25))
-        return _tone(freq, 80, volume) + _silence(35) + _tone(second, 110, volume)
-    return _tone(freq, 110, volume)
+        # Extremo: doble pitido al mismo tono (sin subir más).
+        return lead + _tone(freq, 100, volume) + _silence(60) + _tone(freq, 130, volume)
+    return lead + _tone(freq, 120, volume)
 
 
 def to_wav_bytes(samples: list[float]) -> bytes:
@@ -82,7 +103,7 @@ class SoundCue:
     """Reproduce los avisos de forma asíncrona (no bloquea la interfaz)."""
 
     def __init__(self):
-        self._dir = Path(tempfile.gettempdir()) / "MixingChat_sounds"
+        self._dir = Path(tempfile.gettempdir()) / "MixingChat_sounds_v2"
         self._cache: dict[tuple, Path] = {}
         self._winsound = None
         if sys.platform == "win32":

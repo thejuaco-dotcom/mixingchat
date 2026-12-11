@@ -32,11 +32,11 @@ Cada cambio suena con un tono distinto, así sabes dónde quedaste sin mirar:
 
 | Posición      | Sonido                                   |
 |---------------|------------------------------------------|
-| FULL CHAT     | doble pitido **grave** que baja          |
+| FULL CHAT     | doble pitido **grave** (~425 Hz)         |
 | hacia el chat | pitido simple, más grave cuanto más chat |
 | **CENTRO**    | **"ding-ding" de campana** (acorde con eco): centrado perfecto |
 | hacia el juego| pitido simple, más agudo cuanto más juego|
-| FULL JUEGO    | doble pitido **agudo** que sube          |
+| FULL JUEGO    | doble pitido **agudo** (~850 Hz)         |
 
 Se activa/desactiva y se ajusta su volumen en **Controles → Otros** (botón *Probar*
 para escuchar chat → centro → juego). El pitido nunca se ve afectado por el balance:
